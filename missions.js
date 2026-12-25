@@ -10,6 +10,15 @@
   const bits = value => value.toString(2).padStart(4, '0');
   const snippet = lines => lines.join('\n');
   const vectors = [[0, 0], [0, 1], [1, 0], [1, 1]];
+  const models = {
+    rcVoltage: (resistance, capacitance, time) => 3.3 * (1 - Math.exp(-time / (resistance * capacitance))),
+    i2cVoltage: (resistance, time) => 3.3 * (1 - Math.exp(-time / (100 * resistance))),
+    amplifier: (feedback, input) => Math.min(input * (1 + feedback / 10), 3.3),
+    captureD: (trigger, previous, next) => {
+      if (trigger === 'level') return Boolean(next);
+      return trigger === 'rise' ? next > previous : next < previous;
+    },
+  };
 
   const chapters = [
     {
@@ -60,7 +69,7 @@
           [select('串联电阻', unit([1, 4.7, 10], 'kΩ')), select('电容', unit([0.1, 1, 10], 'µF'))],
           ([resistance, capacitance]) => {
             const tau = resistance * capacitance;
-            const voltage = 3.3 * (1 - Math.exp(-10 / tau));
+            const voltage = models.rcVoltage(resistance, capacitance, 10);
             return run(voltage >= 1.9 && voltage <= 2.2, fixed(voltage) + ' V', 'τ = ' + fixed(tau) + ' ms，读数取自 t = 10 ms。');
           },
           quiz('选择更大的电容后，达到同一目标电压需要的时间会怎样？', ['变短', '变长', '保持不变'], 1, '电容增大会增大时间常数，电压上升更慢。')),
@@ -71,7 +80,7 @@
           ([feedback]) => {
             const gain = 1 + feedback / 10;
             const ideal = 0.4 * gain;
-            return run(ideal >= 1.9 && ideal <= 2.1, fixed(Math.min(ideal, 3.3)) + ' V',
+            return run(ideal >= 1.9 && ideal <= 2.1, fixed(models.amplifier(feedback, 0.4)) + ' V',
               '增益为 ' + gain + ' 倍。' + (ideal >= 3.3 ? '输出触及电源上限，发生削顶。' : '当前输出位于模型的线性区。'));
           },
           quiz('相同输入下，Rf 从 40 kΩ 提高到 100 kΩ，仿真中的 3.3 V 读数表示什么？', ['理想放大到 4.4 V', '输出触及上限', '输入电压也升到 3.3 V'], 1, '理想输出要求 4.4 V，模型的输出被限制在 3.3 V。')),
@@ -195,8 +204,7 @@
             let q = 0;
             const output = clock.map((bit, i) => {
               const previous = clock[i - 1] ?? 0;
-              const update = trigger === 'level' ? bit : trigger === 'rise' ? bit && !previous : !bit && previous;
-              if (update) q = data[i];
+              if (models.captureD(trigger, previous, bit)) q = data[i];
               return q;
             });
             return run(trigger === 'rise', 'Q = ' + output.join(' '), '高电平中途 D 有变化，这些变化应在波形上和边沿采样区分开。',
@@ -258,6 +266,6 @@
   ];
 
   const quests = chapters.flatMap(chapter => chapter.missions);
-  if (typeof module !== 'undefined') module.exports = { chapters, quests };
-  else globalThis.QUEST_DATA = { chapters, quests };
+  if (typeof module !== 'undefined') module.exports = { chapters, quests, models };
+  else globalThis.QUEST_DATA = { chapters, quests, models };
 })();

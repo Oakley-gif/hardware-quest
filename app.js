@@ -1,5 +1,6 @@
 (() => {
   const { chapters, quests } = globalThis.QUEST_DATA;
+  const visuals = globalThis.QUEST_VISUALS;
   const byId = id => document.getElementById(id);
   const main = byId('main');
   const key = 'circuit-quest-progress-v1';
@@ -50,7 +51,6 @@
   const questLink = quest => '#mission/' + quest.id;
   const chapterLink = chapter => '#stage/' + chapter.id;
   const resume = chapter => chapter.missions.find(quest => !cleared(quest.id)) ?? chapter.missions[0];
-  const percent = () => Math.round(progress.cleared.length * 100 / quests.length);
   const isFpga = chapter => chapter.id.startsWith('fpga');
   const button = (label, url, type = 'primary', symbol = 'arrow') =>
     '<a class="button ' + type + '" href="' + url + '">' + label + icon(symbol) + '</a>';
@@ -70,10 +70,6 @@
     const total = progress.cleared.length;
     byId('xp').textContent = total * 100 + ' XP';
     byId('breadcrumb').textContent = title;
-    byId('side-progress').innerHTML =
-      '<div><strong>总进度</strong><span>' + total + ' / ' + quests.length + '</span></div>' +
-      '<progress value="' + total + '" max="' + quests.length + '" aria-label="总通关进度"></progress><small>' +
-      percent() + '% 已完成</small>';
     document.querySelectorAll('[data-nav]').forEach(link => {
       const selected = link.dataset.nav === section;
       link.classList.toggle('selected', selected);
@@ -101,22 +97,34 @@
     const visible = chapters.filter(chapter => filter === 'all' || isFpga(chapter) === fpga);
     const start = fpga ? resume(chapters.find(chapter => isFpga(chapter) && count(chapter) < chapter.missions.length) ?? chapters[4]) : currentQuest();
     const startLabel = cleared(start.id) ? '重玩关卡' : progress.cleared.length || progress.last ? '继续闯关' : '开始闯关';
+    const demo = fpga ? { quest: chapters[4].missions[0], values: ['a', 'b'] } : { quest: quests[0], values: [0, 1, 330] };
     const tabs = [['all', '全部关卡', '#map'], ['basics', '硬件基础', '#basics'], ['fpga', 'FPGA', '#fpga']];
     updateChrome(fpga ? 'fpga' : 'map', fpga ? 'FPGA 专区' : '学习地图');
     main.innerHTML =
-      '<section class="hero"><div class="hero-art" aria-hidden="true"></div><div class="hero-copy">' +
-      '<div class="hero-label"><i></i>' + (fpga ? 'FPGA 专区 · 6 个关卡' : '互动硬件训练 · 18 个关卡') + '</div>' +
-      '<h1>' + (fpga ? 'FPGA <em>实战训练</em>' : '硬件<span>通关计划</span>') + '</h1>' +
-      '<p>' + (fpga ? '从查找表到调光控制器。配置逻辑、查看波形，再用 Verilog 对照你的设计。' :
-        '从点亮一颗 LED，到亲手跑通 FPGA。<br>调参数、跑仿真、解锁下一关。') + '</p>' +
+      '<div class="map-hero"><section class="hero"><div class="hero-art" aria-hidden="true"></div><div class="hero-copy">' +
+      '<div class="hero-label"><i></i>' + (fpga ? 'FPGA 专区 · 6 个关卡' : '电路到 FPGA · 18 个关卡') + '</div>' +
+      '<h1>' + (fpga ? 'FPGA<br><em>实战训练</em>' : '硬件<br><span>通关计划</span>') + '</h1>' +
+      '<p>' + (fpga ? '拨动输入、单步推进时钟，<br>对照波形和 Verilog 检查你的设计。' :
+        '点亮 LED，观察波形，<br>一步步做出自己的 FPGA 调光控制器。') + '</p>' +
       '<div class="hero-actions">' + button(startLabel, questLink(start)) +
       (fpga ? button('返回学习地图', '#map', 'secondary', 'map') : button('直达 FPGA', '#fpga', 'secondary', 'cpu')) + '</div></div></section>' +
+      '<section class="hero-preview" aria-label="互动电路试玩"><div class="preview-head"><div><h2>' + (fpga ? '切换 MUX' : '点亮 LED') + '</h2>' +
+      '<p>' + (fpga ? '拨动 A、B 或 S，观察输出 Y。' : '拨动开关，观察回路变化。') +
+      '</p></div><span class="preview-tag">试玩</span></div>' +
+      '<div id="map-demo" class="map-demo"></div><a href="' + questLink(demo.quest) + '" class="preview-link">' +
+      (fpga ? '进入 MUX 实验' : '进入 LED 实验') + icon('arrow') + '</a></section></div>' +
       '<section class="map-section" aria-labelledby="map-title"><div class="section-head"><div><h2 id="map-title">' +
       (fpga ? 'FPGA 任务' : '选择你的关卡') + '</h2><p>' +
       (fpga ? '两个阶段均可直接进入，阶段内逐关解锁。' : '任选阶段进入。通过实验和挑战题，即可解锁该阶段下一关。') +
       '</p></div><nav class="filters" aria-label="筛选关卡">' +
       tabs.map(([id, label, href]) => '<a href="' + href + '"' + (id === filter ? ' aria-current="true"' : '') + '>' + label + '</a>').join('') +
       '</nav></div><div class="chapter-grid">' + visible.map(card).join('') + '</div></section>';
+    const preview = byId('map-demo');
+    const draw = () => visuals.paint(preview, demo, { preview: true, setValue: (index, value) => {
+      demo.values[index] = value;
+      draw();
+    } });
+    draw();
   }
 
   function stagePage(chapter) {
@@ -165,24 +173,35 @@
       '<section class="panel objective"><h2>' + icon('map') + '通关目标</h2><p>' + quest.target + '</p></section>' +
       '<section class="panel notes"><h2>' + icon('book') + '操作手册</h2><ul>' +
       quest.guide.map(text => '<li>' + escapeHTML(text) + '</li>').join('') + '</ul></section></div>' +
-      '<section class="panel simulator"><div class="panel-head"><h2>' + icon(chapter.icon) + '仿真实验</h2><span class="mono sim-status">' +
-      '<i></i> SIMULATOR</span></div><form id="lab-form">' + quest.controls.map((control, i) =>
+      '<section class="panel simulator"><div class="panel-head"><h2>' + icon(chapter.icon) + '互动实验</h2><span class="sim-status">' +
+      '<i></i> 实时预览</span></div><div id="lab-visual"></div><form id="lab-form">' + quest.controls.map((control, i) =>
         '<fieldset><legend>' + escapeHTML(control.label) + '</legend>' +
         radioOptions(control.values, active.values[i], 'control-' + i) + '</fieldset>').join('') +
-      '<button class="button primary run-button" type="submit">' + icon('play') + '运行仿真</button></form>' +
+      '<button class="button primary run-button" type="submit">' + icon('play') + '验证实验</button></form>' +
       '<div id="sim-result" class="sim-result" role="status" aria-live="polite"></div>' +
       (quest.code ? '<details class="code-panel"><summary>查看 Verilog 片段</summary><pre><code id="verilog"></code></pre></details>' : '') +
       '</section></div><section id="challenge" class="panel challenge"></section></div>';
     refreshExperiment();
+    paintLab();
   }
 
-  function waveform(traces) {
-    if (!traces.length) return '';
-    const rows = traces.map(([name, points]) => '<div class="trace-row"><strong>' + escapeHTML(name) + '</strong>' +
-      '<div class="trace-track" style="--steps:' + points.length + '" aria-label="' + escapeHTML(name + '：' + points.join(' ')) + '">' +
-      points.map((point, i) => '<i aria-hidden="true" class="' + (point ? 'high' : 'low') +
-        (i && point !== points[i - 1] ? ' toggle' : '') + '"></i>').join('') + '</div></div>').join('');
-    return '<div class="waveform" aria-label="仿真波形">' + rows + '</div>';
+  function paintLab() {
+    visuals.paint(byId('lab-visual'), active, { setValue: (index, value) => {
+      const field = active.quest.controls[index];
+      const choice = field.values.findIndex(([option]) => option === value);
+      const radio = byId('lab-form').querySelector('[name="control-' + index + '"][value="' + choice + '"]');
+      radio.checked = true;
+      changeControl(index, value);
+    } });
+  }
+
+  function changeControl(index, value) {
+    active.values[index] = value;
+    active.solved = false;
+    active.won = false;
+    active.result = null;
+    refreshExperiment();
+    paintLab();
   }
 
   function refreshExperiment() {
@@ -190,8 +209,9 @@
     byId('sim-result').innerHTML = result ?
       '<div class="result-heading"><strong class="reading">' + escapeHTML(result.reading) + '</strong>' +
       '<span class="result-state ' + (result.pass ? 'passed' : 'retry') + '">' + (result.pass ? '实验通过' : '待调整') + '</span></div>' +
-      '<p>' + escapeHTML(result.detail) + '</p>' + waveform(result.traces) :
-      '<p class="sim-wait"><i></i>等待运行<span>选择参数后运行仿真，结果将在此显示。</span></p>';
+      '<p>' + escapeHTML(result.detail) + '</p>' + (result.traces.length ?
+        '<details class="code-panel"><summary>查看验证波形</summary>' + visuals.waveforms(result.traces) + '</details>' : '') :
+      '<p class="sim-wait">调整电路后，点击「验证实验」检查是否达到目标。</p>';
     const code = byId('verilog');
     if (code) code.textContent = quest.code(values);
     refreshChallenge();
@@ -244,6 +264,9 @@
 
   function render(moveFocus = false) {
     const [page, id] = (location.hash.slice(1) || 'map').split('/');
+    visuals.stop(active);
+    clearTimeout(toastTimer);
+    byId('toast').classList.remove('visible');
     active = null;
     if (page === 'record') {
       recordPage();
@@ -295,11 +318,7 @@
   main.addEventListener('change', async event => {
     if (active && event.target.name?.startsWith('control-')) {
       const index = Number(event.target.name.split('-')[1]);
-      active.values[index] = active.quest.controls[index].values[Number(event.target.value)][0];
-      active.solved = false;
-      active.won = false;
-      active.result = null;
-      refreshExperiment();
+      changeControl(index, active.quest.controls[index].values[Number(event.target.value)][0]);
     } else if (event.target.id === 'backup-file') {
       const file = event.target.files[0];
       if (!file) return;
