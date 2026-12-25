@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101419">
+  <meta name="description" content="用 18 个互动关卡学习电路、数字逻辑、PCB 和 FPGA。调整参数、运行仿真、逐关解锁。">
+  <title>硬件闯关 · Circuit Quest</title>
+  <link rel="icon" href="assets/chip.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="missions.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要内容</a>
+  <aside class="sidebar" aria-label="主导航">
+    <a class="brand" href="#map" aria-label="硬件闯关主页">
+      <span class="brand-mark" data-icon="chip"></span>
+      <span><strong>硬件闯关</strong><small>CIRCUIT QUEST</small></span>
+    </a>
+    <nav class="nav">
+      <a href="#map" data-nav="map"><span data-icon="map"></span>学习地图</a>
+      <a href="#fpga" data-nav="fpga"><span data-icon="cpu"></span>FPGA 专区</a>
+      <a href="#record" data-nav="record"><span data-icon="trophy"></span>闯关档案</a>
+    </nav>
+    <div class="sidebar-end">
+      <div class="side-progress" id="side-progress"></div>
+      <a class="source-link" href="https://github.com/Oakley-gif/hardware-quest" target="_blank" rel="noopener"><span data-icon="github"></span> 项目源码 <span data-icon="arrow-up"></span></a>
+    </div>
+  </aside>
+  <div class="shell">
+    <header class="topbar">
+      <a class="mobile-brand" href="#map" aria-label="硬件闯关主页"><span class="brand-mark" data-icon="chip"></span></a>
+      <span class="breadcrumb" id="breadcrumb"></span>
+      <a class="xp-pill" href="#record"><span data-icon="bolt"></span><span id="xp">0 XP</span></a>
+    </header>
+    <main id="main" tabindex="-1"></main>
+    <footer class="footer"><span>CIRCUIT QUEST</span><a href="https://melody-ly.github.io/hardware-workshop/" target="_blank" rel="noopener">灵感来源：硬件工坊 <span data-icon="arrow-up"></span></a></footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="no-script">请启用 JavaScript，关卡和仿真在浏览器中运行。</p></noscript>
+</body>
+</html>
